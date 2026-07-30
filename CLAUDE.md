@@ -60,6 +60,7 @@ src/
 ## 보안 모듈 (security.ts)
 
 - `validateSelectQuery(sql)` — SELECT 또는 `WITH`(CTE) 시작 검증 + 11개 차단 키워드 패턴 매칭
-- `validateDDL(sql)` — CREATE/ALTER PROCEDURE/VIEW만 허용
+- `validateDDL(sql)` — CREATE/ALTER PROCEDURE/VIEW만 허용 + 3-part name(`db.schema.object`) 거부
+  (허용하면 `database` 파라미터로 지정한 DB 밖의 객체까지 변경된다)
 - `validateIdentifier(name)` — `[a-zA-Z0-9_]`만 허용 (SQL 인젝션 방지)
 - 키워드 차단은 SQL 파서 수준이 아닌 기본 안전장치 (주석/문자열 내 오탐 가능)

@@ -62,9 +62,13 @@ export function validateIdentifier(name: string): void {
 
 /**
  * DDL 검증 — CREATE/ALTER PROCEDURE/VIEW만 허용, 그 외 throw
+ *
+ * 대상 객체에 DB를 명시한 3-part name(`db.schema.object`)은 거부한다.
+ * 허용하면 database 파라미터로 지정한 DB 밖의 객체까지 변경할 수 있다.
  */
 export function validateDDL(sql: string): void {
-  const upper = sql.toUpperCase().trim();
+  const trimmed = sql.trim();
+  const upper = trimmed.toUpperCase();
   const allowed = [
     'CREATE PROCEDURE',
     'CREATE VIEW',
@@ -78,6 +82,16 @@ export function validateDDL(sql: string): void {
   if (!isAllowed) {
     throw new Error(
       'Blocked by security policy: only CREATE/ALTER PROCEDURE or VIEW is allowed.',
+    );
+  }
+
+  const target = trimmed.match(
+    /^(?:CREATE|ALTER)\s+(?:OR\s+ALTER\s+)?(?:PROCEDURE|VIEW)\s+([^\s(]+)/i,
+  );
+  if (target && target[1].split('.').length > 2) {
+    throw new Error(
+      'Blocked by security policy: cross-database DDL (database.schema.object) is not allowed. ' +
+      'Select the target database with the "database" parameter instead.',
     );
   }
 }
