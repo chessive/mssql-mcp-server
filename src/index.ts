@@ -159,7 +159,8 @@ server.registerTool('execute-query', {
 server.registerTool('execute-ddl', {
   description:
     'Execute a DDL statement. Only CREATE/ALTER PROCEDURE and CREATE/ALTER VIEW are allowed. ' +
-    'All other DDL is blocked.',
+    'All other DDL is blocked. When modifying an existing object, the previous definition is ' +
+    'returned alongside the result so it can be restored.',
   inputSchema: z.object({
     database: DatabaseIdSchema.describe(dbDescription),
     sql: z.string().describe('CREATE or ALTER statement for a procedure or view'),
