@@ -29,12 +29,17 @@ const BLOCKED_PATTERNS: ReadonlyArray<{ keyword: string; pattern: RegExp }> = [
 
 /**
  * SELECT 쿼리 검증 — 차단 키워드 포함 시 throw
+ *
+ * CTE(`WITH … SELECT`)도 읽기 전용 조회이므로 허용한다. CTE 뒤에 올 수 있는
+ * 쓰기 문(INSERT/UPDATE/DELETE/MERGE)은 위 차단 패턴에서 걸러진다.
  */
 export function validateSelectQuery(sql: string): void {
   const upper = sql.toUpperCase().trim();
 
-  if (!upper.startsWith('SELECT')) {
-    throw new Error('Blocked by security policy: only SELECT statements are allowed.');
+  if (!upper.startsWith('SELECT') && !/^WITH\s/.test(upper)) {
+    throw new Error(
+      'Blocked by security policy: only SELECT (or WITH … SELECT) statements are allowed.',
+    );
   }
 
   for (const { keyword, pattern } of BLOCKED_PATTERNS) {

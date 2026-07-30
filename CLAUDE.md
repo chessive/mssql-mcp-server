@@ -29,6 +29,9 @@ src/
 - **파괴적 명령어 차단** — DROP, DELETE, UPDATE, INSERT, MERGE, INTO, TRUNCATE, EXEC 등 키워드 차단
   (`INTO`는 `SELECT … INTO`로 테이블이 생성되는 경로를 막는다 — 임시 테이블 포함)
 - **세미콜론 차단** — execute-query, execute-ddl, explain-query에서 다중 문 주입 방지
+- **CTE 허용, 단 행 제한 명시** — `WITH … SELECT` 조회는 허용하되, execute-query에서는
+  최종 SELECT에 `TOP n` 또는 `FETCH NEXT n`이 없으면 거부한다. CTE는 최종 SELECT 위치를
+  정규식으로 특정할 수 없어 TOP 자동 삽입이 불가능하고, 삽입 위치를 틀리면 집계가 조용히 바뀐다.
 - **에러 → MCP 응답** — 모든 에러는 `{ isError: true }` 응답으로 반환, 프로세스 종료 금지
 - **에러 메시지 언어** — 영어로 통일
 
@@ -56,7 +59,7 @@ src/
 
 ## 보안 모듈 (security.ts)
 
-- `validateSelectQuery(sql)` — SELECT 시작 검증 + 9개 차단 키워드 패턴 매칭
+- `validateSelectQuery(sql)` — SELECT 또는 `WITH`(CTE) 시작 검증 + 11개 차단 키워드 패턴 매칭
 - `validateDDL(sql)` — CREATE/ALTER PROCEDURE/VIEW만 허용
 - `validateIdentifier(name)` — `[a-zA-Z0-9_]`만 허용 (SQL 인젝션 방지)
 - 키워드 차단은 SQL 파서 수준이 아닌 기본 안전장치 (주석/문자열 내 오탐 가능)
