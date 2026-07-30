@@ -17,6 +17,10 @@ const BLOCKED_PATTERNS: ReadonlyArray<{ keyword: string; pattern: RegExp }> = [
   { keyword: 'DELETE', pattern: /\bDELETE\s/i },
   { keyword: 'UPDATE', pattern: /\bUPDATE\s/i },
   { keyword: 'INSERT', pattern: /\bINSERT\s/i },
+  // MERGE는 단독으로 INSERT/UPDATE/DELETE를 수행한다. CTE 허용 시 진입 경로가 생기므로 차단한다.
+  { keyword: 'MERGE', pattern: /\bMERGE\s/i },
+  // SELECT … INTO 는 SELECT로 시작하면서도 새 테이블을 생성한다(임시 테이블 포함).
+  { keyword: 'INTO', pattern: /\bINTO\s/i },
   { keyword: 'SHUTDOWN', pattern: /\bSHUTDOWN\b/i },
   { keyword: 'XP_CMDSHELL', pattern: /\bXP_CMDSHELL\b/i },
   { keyword: 'EXEC', pattern: /\bEXEC\s*[\s(]/i },

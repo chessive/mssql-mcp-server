@@ -26,7 +26,8 @@ src/
 
 ## 핵심 규칙
 
-- **파괴적 명령어 차단** — DROP, DELETE, UPDATE, INSERT, TRUNCATE, EXEC 등 키워드 차단
+- **파괴적 명령어 차단** — DROP, DELETE, UPDATE, INSERT, MERGE, INTO, TRUNCATE, EXEC 등 키워드 차단
+  (`INTO`는 `SELECT … INTO`로 테이블이 생성되는 경로를 막는다 — 임시 테이블 포함)
 - **세미콜론 차단** — execute-query, execute-ddl, explain-query에서 다중 문 주입 방지
 - **에러 → MCP 응답** — 모든 에러는 `{ isError: true }` 응답으로 반환, 프로세스 종료 금지
 - **에러 메시지 언어** — 영어로 통일
