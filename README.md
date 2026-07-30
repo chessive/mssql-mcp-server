@@ -8,7 +8,7 @@ Claude Code, Claude Desktop, Cursor, Windsurf 등 MCP를 지원하는 모든 클
 
 - **20개 도구** — MSSQL 데이터베이스를 종합적으로 다룸
 - **다중 DB 지원** — 여러 데이터베이스에 동시 접속 가능
-- **보안** — SELECT만 허용, 파괴적 명령어(DROP, DELETE, UPDATE 등) 차단
+- **좁은 쓰기 권한** — 조회는 `SELECT`·CTE만, 파괴적 명령어(DROP, DELETE, UPDATE, INSERT, MERGE 등) 차단. 쓰기는 프로시저·뷰 **정의 변경**으로만 제한되고 데이터·테이블은 건드릴 수 없음
 - **유연한 설정** — JSON 파일 하나로 N개 DB 관리
 
 ### 도구 목록
@@ -26,8 +26,8 @@ Claude Code, Claude Desktop, Cursor, Windsurf 등 MCP를 지원하는 모든 클
 | `list-tables` | 테이블 목록 조회 (행 수 포함) |
 | `get-table-schema` | 테이블 컬럼, 인덱스, 제약조건 조회 |
 | `get-table-data-sample` | 테이블 샘플 데이터 (TOP 5) 조회 |
-| `execute-query` | SELECT 쿼리 실행 (마크다운 테이블로 반환) |
-| `execute-ddl` | 프로시저/뷰 생성 및 수정 |
+| `execute-query` | 조회 쿼리 실행 — `SELECT` 및 `WITH … SELECT`(CTE), 마크다운 테이블로 반환 |
+| `execute-ddl` | 프로시저/뷰 생성 및 수정 (수정 시 변경 전 정의를 함께 반환) |
 | `explain-query` | SELECT 쿼리 실행 계획 조회 |
 | `search-objects` | 모든 객체를 이름으로 통합 검색 |
 | `search-in-definitions` | 프로시저/뷰/함수 소스코드 내부 텍스트 검색 |
@@ -114,11 +114,27 @@ MCP 클라이언트에서 이렇게 요청할 수 있습니다:
 
 ## 보안
 
-- `execute-query`는 `SELECT` 문만 허용
-- 차단 키워드: `DROP`, `TRUNCATE`, `DELETE`, `UPDATE`, `INSERT`, `SHUTDOWN`, `XP_CMDSHELL`, `EXEC`, `EXECUTE`
-- `execute-ddl`은 `CREATE/ALTER PROCEDURE`와 `CREATE/ALTER VIEW`만 허용
+> **이 서버는 Development DB 전용입니다.** Production/Test DB 접속 정보를 `databases.json`에 넣지 마세요. 아래 검사들은 SQL 파서가 아닌 키워드 기반 안전장치이므로, 실질적인 마지막 방어선은 **접속 계정의 권한**입니다. 가능하면 읽기 전용 계정(`db_datareader`)을 사용하세요. 위 빠른 시작의 `sa` 예시는 로컬 실습용입니다.
+
+**조회 (`execute-query`)**
+
+- `SELECT` 또는 `WITH … SELECT`(CTE)로 시작하는 문만 허용
+- 차단 키워드: `DROP`, `TRUNCATE`, `DELETE`, `UPDATE`, `INSERT`, `MERGE`, `INTO`, `SHUTDOWN`, `XP_CMDSHELL`, `EXEC`, `EXECUTE`
+  - `MERGE`는 단독으로 INSERT/UPDATE/DELETE를 수행하므로 차단합니다
+  - `INTO`는 `SELECT … INTO`가 `SELECT`로 시작하면서도 새 테이블(임시 테이블 포함)을 만들기 때문에 차단합니다
+- 결과는 기본 **100행**, `maxRows`로 조정 가능하며 상한은 **500행**
+  - 일반 `SELECT`에는 `TOP n`이 자동 삽입됩니다
+  - CTE는 최종 SELECT의 위치를 특정할 수 없어 자동 삽입하지 않습니다. 대신 `TOP n` 또는 `FETCH NEXT n`을 **직접 명시**해야 하며, 없으면 실행을 거부합니다
+
+**DDL (`execute-ddl`)**
+
+- `CREATE/ALTER PROCEDURE`와 `CREATE/ALTER VIEW`만 허용 (`CREATE OR ALTER` 포함). 테이블 DDL(`CREATE/ALTER/DROP TABLE`)과 데이터 변경은 불가능하므로, 잘못 실행돼도 영향 범위는 **정의 하나**입니다
+- 대상이 3-part name(`db.schema.object`)이면 차단 — `database` 파라미터로 지정한 DB 밖의 객체가 변경되는 것을 막습니다
+- 기존 객체를 수정할 때는 **변경 전 정의를 응답에 함께 반환**합니다. 정의 변경은 코드 diff에 흔적이 남지 않으므로, 응답 자체가 복구 지점이 됩니다
+
+**공통**
+
 - `execute-query`, `execute-ddl`, `explain-query`는 세미콜론(`;`)을 차단하여 다중 문 주입 방지
-- SELECT 결과는 최대 500행으로 제한
 
 > **참고**: 키워드 차단은 기본적인 안전장치이며, SQL 파서 수준의 완전한 필터가 아닙니다. 주석이나 문자열 리터럴 내 키워드도 감지될 수 있습니다.
 
